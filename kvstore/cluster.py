@@ -100,6 +100,12 @@ class Cluster:
         return node.coordinator.put(key, value, context, w)
 
     def get(self, key, r=None, resolve="siblings", coordinator=None):
+        """Read from preferred replicas, requiring r replies (default R).
+
+        Stand-ins can acknowledge sloppy writes but do not serve reads. An
+        acknowledged value can therefore be unreadable during an outage.
+        A read raises QuorumNotReached if too few preferred replicas respond.
+        """
         node = self.pick_coordinator(key, coordinator)
         return node.coordinator.get(key, r, resolve)
 

@@ -55,3 +55,15 @@ class FailurePathTests(unittest.TestCase):
         self.cluster.remove_node(self.owners[0])
         self.assertEqual(self.cluster.nodes[standby].store[self.key][0].value, "milk")
         self.assertEqual(self.cluster.get(self.key).values, ["milk"])
+
+    def test_sloppy_write_can_be_unreadable_until_handoff(self):
+        for owner in self.owners[1:]:
+            self.cluster.kill(owner)
+        self.cluster.tick(12)
+        self.cluster.put(self.key, "milk")
+        with self.assertRaises(QuorumNotReached):
+            self.cluster.get(self.key)
+        for owner in self.owners[1:]:
+            self.cluster.revive(owner)
+        self.cluster.tick(12)
+        self.assertEqual(self.cluster.get(self.key).values, ["milk"])
