@@ -51,6 +51,14 @@ class Database:
             self._save(key, [version], "")
         return version
 
+    def apply_replica(self, key, version):
+        """Keep the greatest cluster version, including on duplicate delivery."""
+        with self.connection:
+            self.connection.execute("BEGIN IMMEDIATE")
+            current = self.read(key)
+            if not current or version.ts > current[0].ts:
+                self._save(key, [version], "")
+
     def save_hint(self, target, key, version):
         if not target:
             raise ValueError("hint requires a destination")

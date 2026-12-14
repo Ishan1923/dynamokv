@@ -12,6 +12,10 @@ from .database import Database
 class Handler(BaseHTTPRequestHandler):
     timeout = 5
 
+    @property
+    def storage(self):
+        return self.server.db
+
     def reply(self, status, data):
         body = json.dumps(data).encode()
         self.send_response(status)
@@ -36,8 +40,8 @@ class Handler(BaseHTTPRequestHandler):
         if key is None:
             return
         try:
-            versions = self.server.db.read(key)
-        except sqlite3.Error:
+            versions = self.storage.read(key)
+        except (sqlite3.Error, ConnectionError):
             self.reply(503, {"error": "storage unavailable"})
             return
         if not versions:
@@ -64,11 +68,11 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(400, {"error": "incomplete body"})
             return
         try:
-            version = self.server.db.put(key, raw.decode())
+            version = self.storage.put(key, raw.decode())
         except UnicodeDecodeError:
             self.reply(400, {"error": "expected UTF-8 value"})
             return
-        except sqlite3.Error:
+        except (sqlite3.Error, ConnectionError):
             self.reply(503, {"error": "storage unavailable"})
             return
         self.reply(200, {"version": version.ts})
