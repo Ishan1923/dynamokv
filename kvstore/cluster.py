@@ -14,6 +14,7 @@ class Cluster:
         self.ring = Ring(vnodes)
         self.nodes = {}
         self.now = 0                  # gossip clock
+        self.writer_counters = {}
         self._ts = 0
 
     def next_ts(self):

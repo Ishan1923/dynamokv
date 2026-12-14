@@ -49,7 +49,11 @@ class Coordinator:
         if context is None:
             context = merge_clocks(self.node.store.get(key, []))
         clock = dict(context)
-        clock[self.node.id] = clock.get(self.node.id, 0) + 1
+        # The coordinator serializes its writes, including those with stale context.
+        actor = self.node.id
+        counter = max(clock.get(actor, 0), c.writer_counters.get(actor, 0)) + 1
+        clock[actor] = counter
+        c.writer_counters[actor] = counter
         version = Version(tuple(sorted(clock.items())), value, c.next_ts())
 
         acks = 0
