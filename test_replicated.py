@@ -32,7 +32,7 @@ class Link(BaseHTTPRequestHandler):
         finally:
             conn.close()
 
-    do_GET = do_PUT = forward
+    do_GET = do_PUT = do_DELETE = forward
 
     def log_message(self, *args):
         pass
@@ -74,12 +74,13 @@ class ClusterProcessTests(unittest.TestCase):
         proc.wait(timeout=5)
         proc.stdout.close()
 
-    def request(self, name, value=None):
+    def request(self, name, value=None, method=None):
         conn = http.client.HTTPConnection("127.0.0.1", self.links[name].destination, timeout=5)
         try:
-            conn.request("GET" if value is None else "PUT", "/kv/example", value)
+            conn.request(method or ("GET" if value is None else "PUT"), "/kv/example", value)
             response = conn.getresponse()
-            return response.status, json.loads(response.read())
+            body = response.read()
+            return response.status, json.loads(body) if response.getheader("Content-Type") == "application/json" else body
         finally:
             conn.close()
 
@@ -114,3 +115,26 @@ class ClusterProcessTests(unittest.TestCase):
         winner = "abc"[tags.index(max(tags))]
         for name in "abc":
             self.assertEqual(self.request(name), (200, {"value": winner, "version": max(tags)}))
+
+    def test_deleted_value_stays_deleted_after_stale_replica_restarts(self):
+        self.assertEqual(self.request("a", "old")[0], 200)
+        self.stop(self.nodes["c"])
+        status, deleted = self.request("b", method="DELETE")
+        self.assertEqual(status, 200)
+        self.start("c")
+        self.assertEqual(self.request("c")[0], 404)
+        db = Database(self.root / "c")
+        self.addCleanup(db.close)
+        marker, = db.read("example")
+        self.assertIsNone(marker.value)
+        self.assertEqual(marker.ts, deleted["version"])
+        status, recreated = self.request("a", "")
+        self.assertEqual(status, 200)
+        self.assertGreater(recreated["version"], marker.ts)
+        self.assertEqual(self.request("c"), (200, dict(recreated, value="")))
+
+    def test_minority_cannot_acknowledge_delete(self):
+        self.assertEqual(self.request("a", "original")[0], 200)
+        self.isolated.add("c")
+        self.assertEqual(self.request("c", method="DELETE")[0], 503)
+        self.assertEqual(self.request("b")[1]["value"], "original")

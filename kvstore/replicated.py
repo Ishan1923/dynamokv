@@ -38,7 +38,10 @@ class Replicas:
                     conn.request("GET", path, headers=headers)
                 else:
                     headers["X-Dynamo-Version"] = str(version.ts)
-                    conn.request("PUT", path, version.value.encode(), headers)
+                    if version.value is None:
+                        conn.request("DELETE", path, headers=headers)
+                    else:
+                        conn.request("PUT", path, version.value.encode(), headers)
                 response = conn.getresponse()
                 body = response.read()
                 if response.status == 200:
@@ -63,6 +66,12 @@ class Replicas:
         return [latest]
 
     def put(self, key, value):
+        return self._write(key, value)
+
+    def delete(self, key):
+        return self._write(key, None)
+
+    def _write(self, key, value):
         with self.server.writer_lock:
             latest = self.latest(key)
             size = len(self.server.members)
@@ -102,15 +111,24 @@ class ClusterHandler(Handler):
         key = self.replica_key()
         if key is None:
             return super().do_PUT()
+        self.apply_version(key, deleted=False)
+
+    def do_DELETE(self):
+        key = self.replica_key()
+        if key is None:
+            return super().do_DELETE()
+        self.apply_version(key, deleted=True)
+
+    def apply_version(self, key, deleted):
         try:
-            size = int(self.headers.get("Content-Length", "-1"))
+            size = int(self.headers.get("Content-Length", "0" if deleted else "-1"))
             tag = int(self.headers["X-Dynamo-Version"])
             if not key or not 0 <= size <= MAX_VALUE_BYTES or tag < 1:
                 raise ValueError
             body = self.rfile.read(size)
-            if len(body) != size:
+            if len(body) != size or (deleted and size != 0):
                 raise ValueError
-            self.db.apply_replica(key, versioned(body.decode(), tag))
+            self.db.apply_replica(key, versioned(None if deleted else body.decode(), tag))
         except (TypeError, ValueError):
             return self.reply(400, {"error": "invalid replica write"})
         self.reply(200, None)

@@ -22,3 +22,18 @@ python3 -m unittest discover -v
 ## Run the database
 
 Use the [single-node guide](SINGLE_NODE.md) for a local durable HTTP service or the [cluster guide](CLUSTER.md) to run independent replicas with majority reads and writes. See the [HTTP client contract](CLIENT_API.md) for request formats, deadlines, errors, and retries.
+
+## Distributed deletion test results
+
+DELETE writes a durable versioned marker. A quorum read repairs a stale replica with that marker before returning 404. A later PUT can recreate the key.
+
+The comparison used `python3 -B -m unittest discover -v` with the same 18 tests on both runs. The baseline was main commit `e808018` with the three new tests applied.
+
+| Test or group | Baseline | With distributed deletion |
+| --- | --- | --- |
+| `test_delete_missing_key_and_restart` | Error, HTTP 501 on DELETE | Pass, deleting a missing key succeeds and a later deletion survives restart |
+| `test_deleted_value_stays_deleted_after_stale_replica_restarts` | Fail, expected 200 and received 501 | Pass, recovered replica stores the delete version and later accepts an empty-string value |
+| `test_minority_cannot_acknowledge_delete` | Fail, expected 503 and received 501 | Pass, isolated node returns 503 and the majority retains the value |
+| All 15 pre-existing tests | 15 passed | 15 passed |
+
+Fail-to-pass (F2P): 3 tests, counting the baseline HTTP exception as an unsuccessful test. Pass-to-pass (P2P): 15 tests. Baseline total: 15 passed, 2 failed, 1 error. Feature total: 18 passed, 0 failed, 0 errors.
