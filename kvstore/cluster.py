@@ -14,6 +14,7 @@ class Cluster:
         self.ring = Ring(vnodes)
         self.nodes = {}
         self.now = 0                  # gossip clock
+        self.writer_counters = {}
         self._ts = 0
 
     def next_ts(self):
@@ -96,10 +97,21 @@ class Cluster:
         raise QuorumNotReached("cluster down")
 
     def put(self, key, value, context=None, w=None, coordinator=None):
+        """A failed quorum can leave visible copies. Retrying issues a new write.
+
+        Read and reconcile the current versions before retrying an update
+        derived from an earlier read.
+        """
         node = self.pick_coordinator(key, coordinator)
         return node.coordinator.put(key, value, context, w)
 
     def get(self, key, r=None, resolve="siblings", coordinator=None):
+        """Read from preferred replicas, requiring r replies (default R).
+
+        Stand-ins can acknowledge sloppy writes but do not serve reads. An
+        acknowledged value can therefore be unreadable during an outage.
+        A read raises QuorumNotReached if too few preferred replicas respond.
+        """
         node = self.pick_coordinator(key, coordinator)
         return node.coordinator.get(key, r, resolve)
 
