@@ -39,3 +39,12 @@ time.sleep(60)
                 self.assertEqual(db.pending_hints(), [])
             finally:
                 db.close()
+
+    def test_oversize_write_preserves_value_and_version(self):
+        with tempfile.TemporaryDirectory() as directory:
+            db = Database(directory)
+            self.addCleanup(db.close)
+            original = db.put("key", "é" * 5120)
+            with self.assertRaises(ValueError):
+                db.put("key", original.value + "x")
+            self.assertEqual(db.read("key"), [original])
