@@ -1,4 +1,4 @@
 from .cluster import Cluster
-from .errors import QuorumNotReached, NodeDown
+from .errors import QuorumNotReached, WriteQuorumNotReached, NodeDown
 
-__all__ = ["Cluster", "QuorumNotReached", "NodeDown"]
+__all__ = ["Cluster", "QuorumNotReached", "NodeDown", "WriteQuorumNotReached"]

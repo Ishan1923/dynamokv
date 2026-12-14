@@ -96,6 +96,11 @@ class Cluster:
         raise QuorumNotReached("cluster down")
 
     def put(self, key, value, context=None, w=None, coordinator=None):
+        """A failed quorum can leave visible copies. Retrying issues a new write.
+
+        Read and reconcile the current versions before retrying an update
+        derived from an earlier read.
+        """
         node = self.pick_coordinator(key, coordinator)
         return node.coordinator.put(key, value, context, w)
 

@@ -1,6 +1,6 @@
 from dataclasses import dataclass
 from .config import MAX_VALUE_BYTES
-from .errors import NodeDown, QuorumNotReached
+from .errors import NodeDown, QuorumNotReached, WriteQuorumNotReached
 from .vector_clock import Version, reconcile, merge_clocks
 
 
@@ -61,7 +61,7 @@ class Coordinator:
                 pass
 
         if acks < w:
-            raise QuorumNotReached(f"put({key}): {acks} acks < W={w}")
+            raise WriteQuorumNotReached(key, acks, w)
         return clock
 
     # ---------- read path
