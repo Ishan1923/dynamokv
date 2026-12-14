@@ -21,4 +21,4 @@ python3 -m unittest discover -v
 
 ## Run the database
 
-Use the [single-node guide](SINGLE_NODE.md) for a local durable HTTP service or the [cluster guide](CLUSTER.md) to run independent replicas with majority reads and writes.
+Use the [single-node guide](SINGLE_NODE.md) for a local durable HTTP service or the [cluster guide](CLUSTER.md) to run independent replicas with majority reads and writes. See the [HTTP client contract](CLIENT_API.md) for request formats, deadlines, errors, and retries.
