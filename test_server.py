@@ -34,3 +34,17 @@ class ServerTests(unittest.TestCase):
             with running_node(directory) as url:
                 with urlopen(url, timeout=5) as reply:
                     self.assertEqual(json.load(reply), {"value": "value", "version": version})
+
+    def test_value_boundaries_and_json_errors(self):
+        with tempfile.TemporaryDirectory() as directory, running_node(directory) as url:
+            for value in (b"", "é".encode() * 5120):
+                with urlopen(Request(url, data=value, method="PUT"), timeout=5) as response:
+                    version = json.load(response)["version"]
+                with urlopen(url, timeout=5) as response:
+                    self.assertEqual(json.load(response), {"value": value.decode(), "version": version})
+            for body, status in [(b"x" * 10241, 413), (b"\xff", 400)]:
+                with self.assertRaises(HTTPError) as failure:
+                    urlopen(Request(url, data=body, method="PUT"), timeout=5)
+                with failure.exception as response:
+                    self.assertEqual(response.code, status)
+                    self.assertIsInstance(json.load(response)["error"], str)
