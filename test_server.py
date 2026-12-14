@@ -48,3 +48,18 @@ class ServerTests(unittest.TestCase):
                 with failure.exception as response:
                     self.assertEqual(response.code, status)
                     self.assertIsInstance(json.load(response)["error"], str)
+
+    def test_delete_missing_key_and_restart(self):
+        with tempfile.TemporaryDirectory() as directory:
+            with running_node(directory) as url:
+                with urlopen(Request(url, method="DELETE"), timeout=5) as reply:
+                    first = json.load(reply)["version"]
+                with urlopen(Request(url, data=b"value", method="PUT"), timeout=5) as reply:
+                    self.assertGreater(json.load(reply)["version"], first)
+                with urlopen(Request(url, method="DELETE"), timeout=5) as reply:
+                    self.assertGreater(json.load(reply)["version"], first)
+            with running_node(directory) as url:
+                with self.assertRaises(HTTPError) as missing:
+                    urlopen(url, timeout=5)
+                self.assertEqual(missing.exception.code, 404)
+                missing.exception.close()

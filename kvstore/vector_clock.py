@@ -1,3 +1,4 @@
+from typing import Optional
 from dataclasses import dataclass
 
 
@@ -17,7 +18,7 @@ def compare(a, b):
 @dataclass(frozen=True)
 class Version:
     clock: tuple   # sorted ((node_id, counter), ...)
-    value: str
+    value: Optional[str]  # None represents a durable delete marker
     ts: int        # only used for last-write-wins
 
     @property

@@ -44,6 +44,12 @@ class Database:
     def put(self, key, value):
         if len(value.encode()) > MAX_VALUE_BYTES:
             raise ValueError("value exceeds 10KB")
+        return self._write(key, value)
+
+    def delete(self, key):
+        return self._write(key, None)
+
+    def _write(self, key, value):
         with self.connection:
             self.connection.execute("UPDATE sequence SET counter=counter+1 WHERE id=1")
             counter, = self.connection.execute("SELECT counter FROM sequence WHERE id=1").fetchone()

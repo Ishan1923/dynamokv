@@ -44,10 +44,21 @@ class Handler(BaseHTTPRequestHandler):
         except (sqlite3.Error, ConnectionError):
             self.reply(503, {"error": "storage unavailable"})
             return
-        if not versions:
+        if not versions or versions[0].value is None:
             self.reply(404, {"error": "key not found"})
             return
         self.reply(200, {"value": versions[0].value, "version": versions[0].ts})
+
+    def do_DELETE(self):
+        key = self.key()
+        if key is None:
+            return
+        try:
+            version = self.storage.delete(key)
+        except (sqlite3.Error, ConnectionError):
+            self.reply(503, {"error": "storage unavailable"})
+            return
+        self.reply(200, {"version": version.ts})
 
     def do_PUT(self):
         key = self.key()
